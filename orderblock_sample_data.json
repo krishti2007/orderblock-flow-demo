@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-22T09:30:00+05:30",
+  "timezone": "Asia/Kolkata",
+  "source": "sample-file-not-live",
+  "isLive": false,
+  "disclaimer": "Illustrative sample only; not live market data.",
+  "stocks": [
+    {
+      "symbol": "RELIANCE",
+      "name": "Reliance Industries",
+      "ltp": 1415.0,
+      "open": 1400.0,
+      "high": 1420.0,
+      "low": 1390.0,
+      "close": 1415.0,
+      "changePct": 1.07,
+      "volume": 2500000,
+      "oi": 1200000,
+      "timestamp": "2026-12-22T09:30:00+05:30"
+    },
+    {
+      "symbol": "SBIN",
+      "name": "State Bank of India",
+      "ltp": 845.0,
+      "open": 850.0,
+      "high": 860.0,
+      "low": 840.0,
+      "close": 845.0,
+      "changePct": -0.59,
+      "volume": 3200000,
+      "oi": 900000,
+      "timestamp": "2026-12-22T09:30:00+05:30"
+    }
+  ]
+}

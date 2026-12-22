@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrderBlock Flow — Institutional Order-Flow Terminal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #f4f6f9;
+      color: #0f172a;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .stock-card {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .stock-card:hover,
+    .stock-card.is-highlighted {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.14);
+      z-index: 10;
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .live-dot {
+      animation: livePulse 1.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
+  <header class="sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-slate-900 text-emerald-400 grid place-items-center font-black">OF</div>
+          <div>
+            <h1 class="font-extrabold tracking-tight text-lg">OrderBlock Flow</h1>
+            <p class="text-[11px] text-slate-500">Market Data Observation Dashboard</p>
+          </div>
+          <span id="mode-pill" class="ml-2 rounded-full px-2 py-1 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">DEMO DATA</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input id="search" placeholder="Search symbol..." class="w-36 sm:w-48 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-slate-400">
+        <label class="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold hover:bg-slate-50">
+          Import CSV <input id="csv-file" type="file" accept=".csv" class="hidden">
+        </label>
+        <button id="refresh" class="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Refresh data</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 space-y-4">
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <p class="text-xs font-semibold text-slate-500">Symbols loaded</p>
+        <p id="symbol-count" class="mt-1 text-2xl font-extrabold font-mono">—</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <p class="text-xs font-semibold text-slate-500">Data source</p>
+        <p id="source-name" class="mt-1 text-lg font-bold">Demo fallback</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <p class="text-xs font-semibold text-slate-500">Last data timestamp</p>
+        <p id="updated-at" class="mt-1 text-sm font-bold font-mono">Not available</p>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <div>
+          <h2 class="font-bold text-sm">Market observations</h2>
+          <p class="text-[11px] text-slate-500">Prices and reported market fields only — no trade recommendations.</p>
+        </div>
+        <span id="status" class="text-[11px] text-slate-500">Loading data…</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] text-left text-xs">
+          <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+            <tr>
+              <th class="px-4 py-3">Symbol</th><th class="px-4 py-3 text-right">LTP / Close</th>
+              <th class="px-4 py-3 text-right">Change %</th><th class="px-4 py-3 text-right">Open</th>
+              <th class="px-4 py-3 text-right">High</th><th class="px-4 py-3 text-right">Low</th>
+              <th class="px-4 py-3 text-right">Volume</th><th class="px-4 py-3 text-right">OI</th>
+            </tr>
+          </thead>
+          <tbody id="rows" class="divide-y divide-slate-100">
+            <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-relaxed text-amber-950">
+      <strong>Important:</strong> Educational market-data display only. This dashboard does not provide investment advice, buy/sell calls, derivatives recommendations, entry/exit levels, or order execution. Data may be delayed, incomplete, simulated, or subject to provider licensing restrictions. Verify timestamps and source independently.
+    </section>
+    <p class="px-1 text-[10px] text-slate-400">OrderBlock Flow • Data viewer • All timestamps are displayed as supplied by the data source.</p>
+  </main>
+
+  <script>
+    const DEMO_DATA = {
+      schemaVersion: 1, source: "demo-fallback", isLive: false,
+      generatedAt: new Date().toISOString(),
+      stocks: [
+        {symbol:"RELIANCE",name:"Reliance Industries",ltp:1415,open:1400,high:1420,low:1390,close:1415,changePct:1.07,volume:2500000,oi:1200000},
+        {symbol:"SBIN",name:"State Bank of India",ltp:845,open:850,high:860,low:840,close:845,changePct:-0.59,volume:3200000,oi:900000}
+      ]
+    };
+
+    let currentData = DEMO_DATA;
+    const byId = id => document.getElementById(id);
+    const fmt = value => value == null || value === "" ? "—" :
+      Number(value).toLocaleString("en-IN", {maximumFractionDigits: 2});
+    const money = value => value == null || value === "" ? "—" :
+      "₹" + Number(value).toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2});
+
+    function safeText(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      }[ch]));
+    }
+
+    function render(data, mode) {
+      const stocks = Array.isArray(data.stocks) ? data.stocks : [];
+      currentData = data;
+      byId("mode-pill").textContent = mode;
+      byId("mode-pill").className = "ml-2 rounded-full px-2 py-1 text-[10px] font-bold border " +
+        (mode === "DATA FILE" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+         mode === "CSV IMPORT" ? "bg-blue-50 text-blue-700 border-blue-200" :
+         "bg-amber-50 text-amber-700 border-amber-200");
+      byId("symbol-count").textContent = stocks.length;
+      byId("source-name").textContent = data.source || mode;
+      byId("updated-at").textContent = data.generatedAt
+        ? new Date(data.generatedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})
+        : "Not supplied";
+
+      const query = byId("search").value.trim().toUpperCase();
+      const filtered = stocks.filter(s => !query ||
+        String(s.symbol || "").toUpperCase().includes(query) ||
+        String(s.name || "").toUpperCase().includes(query));
+
+      byId("rows").innerHTML = filtered.length ? filtered.map(s => {
+        const change = Number(s.changePct);
+        const color = Number.isFinite(change) && change >= 0 ? "text-emerald-700" : "text-rose-700";
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-4 py-3"><div class="font-bold text-slate-900">${safeText(s.symbol)}</div><div class="text-[10px] text-slate-400">${safeText(s.name || "")}</div></td>
+          <td class="px-4 py-3 text-right font-mono font-semibold">${money(s.ltp ?? s.close)}</td>
+          <td class="px-4 py-3 text-right font-mono font-bold ${color}">${Number.isFinite(change) ? (change > 0 ? "+" : "") + change.toFixed(2) + "%" : "—"}</td>
+          <td class="px-4 py-3 text-right font-mono">${money(s.open)}</td>
+          <td class="px-4 py-3 text-right font-mono">${money(s.high)}</td>
+          <td class="px-4 py-3 text-right font-mono">${money(s.low)}</td>
+          <td class="px-4 py-3 text-right font-mono">${fmt(s.volume)}</td>
+          <td class="px-4 py-3 text-right font-mono">${fmt(s.oi)}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No matching symbols.</td></tr>`;
+    }
+
+    async function loadData() {
+      byId("status").textContent = "Checking public/data.json…";
+      try {
+        const response = await fetch("public/data.json?ts=" + Date.now(), {cache:"no-store"});
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        if (!data || !Array.isArray(data.stocks)) throw new Error("Invalid data.json schema");
+        render(data, "DATA FILE");
+        byId("status").textContent = "Loaded public/data.json • " + data.stocks.length + " rows";
+      } catch (error) {
+        render(DEMO_DATA, "DEMO DATA");
+        byId("status").textContent = "Could not load public/data.json — showing clearly labelled demo data.";
+      }
+    }
+
+    byId("refresh").addEventListener("click", loadData);
+    byId("search").addEventListener("input", () => render(currentData, byId("mode-pill").textContent));
+    byId("csv-file").addEventListener("change", async event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).filter(line => line.trim());
+        if (lines.length < 2) throw new Error("CSV has no data rows");
+        const headers = lines.shift().split(",").map(h => h.trim().toLowerCase());
+        const get = (cells, key) => {
+          const index = headers.indexOf(key);
+          return index < 0 ? null : cells[index]?.trim();
+        };
+        const stocks = lines.map(line => {
+          const cells = line.split(",");
+          const symbol = get(cells, "symbol");
+          const close = Number(get(cells, "close") ?? get(cells, "ltp"));
+          if (!symbol || !Number.isFinite(close) || close <= 0) return null;
+          return {
+            symbol, name: get(cells, "name") || symbol,
+            ltp: close, close,
+            open: Number(get(cells, "open")) || null,
+            high: Number(get(cells, "high")) || null,
+            low: Number(get(cells, "low")) || null,
+            changePct: Number(get(cells, "changepct")) || null,
+            volume: Number(get(cells, "volume")) || null,
+            oi: Number(get(cells, "oi")) || null
+          };
+        }).filter(Boolean);
+        if (!stocks.length) throw new Error("No valid rows. Include Symbol and Close or LTP.");
+        render({source:"CSV upload", generatedAt:new Date().toISOString(), stocks}, "CSV IMPORT");
+        byId("status").textContent = "Imported " + stocks.length + " CSV rows.";
+      } catch (error) {
+        byId("status").textContent = "CSV import failed: " + error.message;
+      } finally {
+        event.target.value = "";
+      }
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
